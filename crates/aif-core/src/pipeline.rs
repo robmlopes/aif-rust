@@ -6,7 +6,8 @@ use std::path::Path;
 use std::time::Instant;
 
 use crate::tool::{cargo, Run};
-use crate::{agents, diagnostics, fuzz, index, intents, pure, rules, testrun};
+use crate::{agents, diagnostics, docs, fuzz, git, history, index, intents};
+use crate::{pure, rules, testrun};
 use crate::{Config, Issue, Report};
 
 struct Context<'a> {
@@ -17,10 +18,17 @@ struct Context<'a> {
 
 type Stage = fn(&mut Context) -> Result<Vec<Issue>, Box<Issue>>;
 
-const STAGES: [(&str, Stage); 8] = [
+const STAGES: [(&str, Stage); 9] = [
     ("agents", |context| agents::check(context.root)),
     ("intents", |context| {
         intents::check(context.root, context.config)
+    }),
+    ("docs", |context| {
+        Ok(if context.config.docs_check {
+            docs::check(context.root)
+        } else {
+            Vec::new()
+        })
     }),
     ("format", |context| format(context.root)),
     ("types", |context| types(context.root)),
@@ -30,22 +38,53 @@ const STAGES: [(&str, Stage); 8] = [
     ("tests", |context| tests(context)),
 ];
 
-pub fn check(root: &Path) -> Report {
+/// Stages that `--changed` narrows to the files that differ from HEAD.
+const NARROWED: [&str; 3] = ["format", "lint", "style"];
+
+/// Runs the pipeline, then records the run for `aif stats` and `aif status`.
+pub fn check(root: &Path, changed: bool) -> Report {
     let config = match Config::load(root) {
         Ok(config) => config,
         Err(issue) => return Report::new(vec![*issue]),
     };
+    let only = if changed { git::changed(root) } else { None };
+    let mut report = stages(root, &config, only.as_deref());
+    report.changed_only = only;
+    if let Err(issue) = remember(root, &config, &report, changed) {
+        report.warnings.push(*issue);
+    }
+    report
+}
+
+fn remember(
+    root: &Path,
+    config: &Config,
+    report: &Report,
+    changed: bool,
+) -> Result<(), Box<Issue>> {
+    if config.history {
+        history::record(root, report, changed)?;
+    }
+    let mut snapshot = serde_json::json!(report);
+    snapshot["status"] = "done".into();
+    history::write_last(root, &snapshot)
+}
+
+fn stages(root: &Path, config: &Config, only: Option<&[String]>) -> Report {
     let mut context = Context {
         root,
-        config: &config,
+        config,
         warnings: Vec::new(),
     };
     let started = Instant::now();
     let mut report = Report::new(Vec::new());
     for (name, stage) in STAGES {
         let begun = Instant::now();
-        let errors = stage(&mut context).unwrap_or_else(|issue| vec![*issue]);
+        let mut errors = stage(&mut context).unwrap_or_else(|issue| vec![*issue]);
         record(&mut report, name, begun);
+        if let Some(only) = only.filter(|_| NARROWED.contains(&name)) {
+            errors.retain(|issue| issue.file.as_ref().is_none_or(|file| only.contains(file)));
+        }
         if !errors.is_empty() {
             report.ok = false;
             report.errors = errors;

@@ -42,6 +42,10 @@ pub struct Config {
     pub third_party: Vec<String>,
     /// Validate `.aif/intents/*.md`.
     pub intents: bool,
+    /// Record every check in `.aif/history.jsonl`.
+    pub history: bool,
+    /// Compare `docs/` with the code (for the AIF repository).
+    pub docs_check: bool,
     /// Property-test every contract with a postcondition.
     pub fuzz: bool,
     /// Inputs generated per contract.
@@ -121,6 +125,8 @@ impl Default for Config {
             ]),
             third_party: Vec::new(),
             intents: true,
+            history: true,
+            docs_check: false,
             fuzz: true,
             fuzz_examples: 100,
             limits: BTreeMap::new(),

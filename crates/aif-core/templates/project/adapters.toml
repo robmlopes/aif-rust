@@ -1,0 +1,7 @@
+[package]
+name = "{name}-adapters"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+ports = { package = "{name}-ports", path = "../ports" }

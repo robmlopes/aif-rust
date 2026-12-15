@@ -1,0 +1,11 @@
+[package]
+name = "{name}-domain"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+aif.workspace = true
+ports = { package = "{name}-ports", path = "../ports" }
+
+[dev-dependencies]
+proptest.workspace = true

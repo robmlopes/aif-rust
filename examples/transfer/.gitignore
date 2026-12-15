@@ -1,2 +1,5 @@
+target/
 .aif/cache/
 .aif/index.json
+.aif/history.jsonl
+.aif/last-check.json

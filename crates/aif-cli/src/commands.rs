@@ -3,7 +3,9 @@
 use std::io::Read;
 use std::process::ExitCode;
 
-use aif_core::{agents, fuzz, hooks, index, intents, patch, pipeline, Config, Issue, Report};
+use aif_core::scaffold::{self, Profile};
+use aif_core::{agents, docs, fuzz, history, hooks, index, intents, patch, pipeline, upgrade};
+use aif_core::{Config, Issue, Report};
 use serde_json::{json, Value};
 
 use crate::args::Args;
@@ -12,7 +14,14 @@ use crate::args::Args;
 pub fn run(args: &Args) -> Option<ExitCode> {
     let words: Vec<&str> = args.words.iter().map(String::as_str).collect();
     let code = match words.as_slice() {
-        ["check"] => finish(&pipeline::check(&args.root), args.json),
+        ["check"] if args.background => data(args, history::background(&args.root, args.changed)),
+        ["check"] => finish(&pipeline::check(&args.root, args.changed), args.json),
+        ["status"] => last_check(args),
+        ["stats"] => print_json(&history::stats(&args.root)),
+        ["upgrade"] => data(args, upgrade::run(&args.root, args.apply)),
+        ["docs"] => finish(&Report::new(docs::check(&args.root)), args.json),
+        ["init"] => init(args, "."),
+        ["init", dir] => init(args, dir),
         ["fix"] => finish(&pipeline::fix(&args.root), args.json),
         ["fuzz"] if args.report => fuzz_report(args),
         ["fuzz"] => finish(&pipeline::fuzz_only(&args.root), args.json),
@@ -128,6 +137,36 @@ fn apply_patch(args: &Args, file: &str, symbol: &str) -> ExitCode {
         Ok(done) => status(done.ok, print_json(&done)),
         Err(issue) => fail(args, issue),
     }
+}
+
+/// Exit 0 when the last check passed, 3 while one runs, 1 otherwise.
+fn last_check(args: &Args) -> ExitCode {
+    let value = history::status(&args.root);
+    let printed = print_json(&value);
+    if value["status"] == "running" {
+        return ExitCode::from(3);
+    }
+    status(value["ok"] == true, printed)
+}
+
+fn init(args: &Args, dir: &str) -> ExitCode {
+    let profile = match args
+        .profile
+        .as_deref()
+        .map(|name| (name, Profile::parse(name)))
+    {
+        Some((name, None)) => {
+            eprintln!("aif: unknown profile {name:?} (web-api or cli)");
+            return ExitCode::from(2);
+        }
+        found => found.and_then(|(_, profile)| profile),
+    };
+    let options = scaffold::Options {
+        profile,
+        no_git: args.no_git,
+        aif_path: args.aif_path.clone(),
+    };
+    data(args, scaffold::init(&args.root.join(dir), &options))
 }
 
 /// The report is data: always JSON.

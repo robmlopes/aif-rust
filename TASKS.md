@@ -55,9 +55,9 @@ Registro em [docs/decisions.md](docs/decisions.md).
 
 ## Fase 6: acabamento
 
-- [ ] `aif init` com perfis `web-api` e `cli`.
-- [ ] `aif check --changed`, `--background` e `aif status`.
-- [ ] `aif stats` (histórico de execuções).
-- [ ] `aif upgrade`.
-- [ ] `aif docs` (DOC001-DOC004).
-- [ ] README, documentação, CI e CHANGELOG.
+- [x] `aif init` com perfis `web-api` e `cli`.
+- [x] `aif check --changed`, `--background` e `aif status`.
+- [x] `aif stats` (histórico de execuções).
+- [x] `aif upgrade`.
+- [x] `aif docs` (DOC001-DOC004).
+- [x] README, documentação, CI e CHANGELOG.

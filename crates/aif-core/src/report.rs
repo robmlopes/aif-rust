@@ -41,6 +41,9 @@ pub struct Report {
     /// Seconds per stage.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub timings: BTreeMap<String, f64>,
+    /// With `--changed`: the files that style and lint looked at.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub changed_only: Option<Vec<String>>,
 }
 
 impl Report {
@@ -50,6 +53,7 @@ impl Report {
             errors,
             warnings: Vec::new(),
             timings: BTreeMap::new(),
+            changed_only: None,
         }
     }
 }

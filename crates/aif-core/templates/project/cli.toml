@@ -1,0 +1,12 @@
+[package]
+name = "{name}-cli"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+name = "app"
+path = "src/lib.rs"
+
+[dependencies]
+adapters = { package = "{name}-adapters", path = "../adapters" }
+ports = { package = "{name}-ports", path = "../ports" }

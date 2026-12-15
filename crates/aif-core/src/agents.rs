@@ -5,7 +5,7 @@ use std::path::Path;
 use crate::{failure, Issue};
 
 pub const SOURCE: &str = ".aif/protocol.md";
-const TEMPLATE: &str = include_str!("../templates/protocol.md");
+pub(crate) const TEMPLATE: &str = include_str!("../templates/protocol.md");
 const NOTICE: &str =
     "<!-- Generated from .aif/protocol.md by `aif agents`. Do not edit by hand. -->\n\n";
 

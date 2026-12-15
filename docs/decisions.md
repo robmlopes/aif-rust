@@ -143,3 +143,12 @@ Limites conhecidos:
 - INT006 também dispensa `.cursor/`, gerado por `aif agents` (diferença em relação ao Python).
 - `aif agents` cria um `.aif/protocol.md` padrão quando não existe.
 - `aif patch` troca uma função, um tipo ou `Tipo.método` e confere se compila e se passa nas regras AIF; se não, desfaz. Não roda testes nem `fmt`, e não alcança itens dentro de módulos inline.
+
+## 10. Acabamento
+
+- O crate `aif` não está publicado: `aif init` grava no projeto o caminho do clone de onde o binário foi compilado (ou `--aif-path`). Publicar no crates.io ou usar dependência por git fica em aberto.
+- `aif check --changed` estreita `format`, `lint` e `style`; os demais estágios cobrem tudo.
+- Não há estágios em paralelo como no Python: o cargo trava o diretório de compilação.
+- A detecção de um `--background` que morreu depende de `/proc` (Linux).
+- README, `docs/` e CHANGELOG em inglês, como no AIF em Python; este registro e o `TASKS.md` em português.
+- O CI (`.github/workflows/ci.yml`) ainda não rodou: o repositório não tem remoto. Os mesmos passos passam localmente.

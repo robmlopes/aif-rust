@@ -1,0 +1,13 @@
+[aif]
+source_dirs = ["crates/domain", "crates/ports", "crates/adapters"]
+pure_dirs = ["crates/domain"]
+port_dirs = ["crates/ports"]
+max_file_lines = 200
+max_function_lines = 40
+
+# Third-party crates that domain and ports may depend on.
+third_party = []
+
+# Capability trait -> effects it grants.
+[aif.capabilities]
+Clock = ["clock.read"]

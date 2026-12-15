@@ -1,6 +1,6 @@
 //! `aif hooks`: pre-commit runs the check, commit-msg validates the intent.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::{failure, git, Issue};
 
@@ -15,8 +15,9 @@ fn script(command: &str) -> String {
     )
 }
 
-/// Installs both hooks, never replacing one that `aif` did not write.
-pub fn install(root: &Path) -> Result<Vec<String>, Box<Issue>> {
+/// The hooks directory, then name and contents of each hook.
+type Wanted = (PathBuf, [(&'static str, String); 2]);
+fn wanted(root: &Path) -> Result<Wanted, Box<Issue>> {
     let (dir, prefix) = git::hooks_location(root)?;
     let project = if prefix.is_empty() { "." } else { &prefix };
     let project = project.replace('\'', "'\\''");
@@ -27,6 +28,27 @@ pub fn install(root: &Path) -> Result<Vec<String>, Box<Issue>> {
             script(&format!("intent commit-msg \"$1\" --root '{project}'")),
         ),
     ];
+    Ok((dir, hooks))
+}
+
+/// Hooks written by `aif` that are missing or out of date.
+pub(crate) fn stale(root: &Path) -> Vec<&'static str> {
+    let Ok((dir, hooks)) = wanted(root) else {
+        return Vec::new();
+    };
+    hooks
+        .into_iter()
+        .filter(|(name, text)| {
+            let existing = std::fs::read_to_string(dir.join(name)).ok();
+            existing.is_none_or(|old| old.contains(MARKER) && old != *text)
+        })
+        .map(|(name, _)| name)
+        .collect()
+}
+
+/// Installs both hooks, never replacing one that `aif` did not write.
+pub fn install(root: &Path) -> Result<Vec<String>, Box<Issue>> {
+    let (dir, hooks) = wanted(root)?;
     for (name, _) in &hooks {
         let existing = std::fs::read_to_string(dir.join(name)).ok();
         if existing.is_some_and(|text| !text.contains(MARKER)) {

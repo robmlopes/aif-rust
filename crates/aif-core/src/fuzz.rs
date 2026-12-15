@@ -120,7 +120,9 @@ fn run(root: &Path, config: &Config, package: &str) -> Result<Vec<Issue>, Box<Is
         classify(issue);
     }
     if issues.is_empty() && !run.success {
-        issues.push(run.broken("fuzz", "the contract fuzzer (CON005)"));
+        let mut broken = run.broken("fuzz", "the contract fuzzer");
+        broken.rule = Some("CON005".to_string());
+        issues.push(broken);
     }
     Ok(issues)
 }
