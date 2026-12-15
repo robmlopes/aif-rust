@@ -1,11 +1,5 @@
 //! Balance transfer between accounts (pure logic, amounts in cents).
 #![forbid(unsafe_code)]
-#![deny(
-    clippy::disallowed_types,
-    clippy::disallowed_methods,
-    clippy::disallowed_macros
-)]
-#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use aif::contract;
 use transfer_ports::DbWrite;

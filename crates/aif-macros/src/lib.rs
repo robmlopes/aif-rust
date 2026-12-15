@@ -6,7 +6,9 @@ use proc_macro2::{Span, TokenStream as Tokens, TokenTree};
 use quote::{format_ident, quote};
 use syn::parse::{Parse, ParseStream};
 use syn::punctuated::Punctuated;
-use syn::{Expr, ExprClosure, FnArg, Ident, ItemFn, LitStr, Pat, ReturnType, Token, Type};
+use syn::{
+    Expr, ExprClosure, FnArg, Ident, ItemFn, LitStr, Pat, ReturnType, Signature, Token, Type,
+};
 
 #[derive(Default)]
 struct Contract {
@@ -172,22 +174,42 @@ fn expand(contract: &Contract, mut function: ItemFn) -> syn::Result<Tokens> {
         __aif_result
     });
     *function.block = body;
-    let fuzz = fuzz_test(contract, &function.sig.ident, &params);
+    let fuzz = fuzz_test(contract, &function.sig, &params);
     Ok(quote!(#function #fuzz))
 }
 
 /// Pure functions with a postcondition get a `proptest` test.
-fn fuzz_test(contract: &Contract, name: &Ident, params: &[(Ident, Type)]) -> Tokens {
+fn fuzz_test(contract: &Contract, signature: &Signature, params: &[(Ident, Type)]) -> Tokens {
     if !contract.effects.is_empty() || contract.ensures.is_none() || params.is_empty() {
         return Tokens::new();
     }
+    let name = &signature.ident;
     let module = Ident::new(&format!("aif_fuzz_{name}"), Span::call_site());
-    let inputs = params.iter().map(|(ident, ty)| {
-        match contract.strategies.iter().find(|(n, _)| n == ident) {
-            Some((_, strategy)) => quote!(#ident in #strategy),
-            None => quote!(#ident in ::proptest::prelude::any::<#ty>()),
+    let strategy = |ident: &Ident| contract.strategies.iter().find(|(n, _)| n == ident);
+    let generic = signature.generics.type_params().next().is_some()
+        || params
+            .iter()
+            .any(|(_, ty)| matches!(ty, Type::ImplTrait(_)));
+    if generic && params.iter().any(|(ident, _)| strategy(ident).is_none()) {
+        let message = format!(
+            "AIF_CON003: cannot generate inputs for the generic function `{name}`; \
+             give a strategy(...) for every parameter"
+        );
+        return quote! {
+            #[cfg(test)]
+            mod #module {
+                ::core::compile_error!(#message);
+            }
+        };
+    }
+    let inputs = params.iter().map(|(ident, ty)| match strategy(ident) {
+        Some((_, chosen)) => quote!(#ident in #chosen),
+        None => {
+            let owned = owned_type(ty);
+            quote!(#ident in ::proptest::prelude::any::<#owned>())
         }
     });
+    let borrows = params.iter().filter_map(|(ident, ty)| borrow(ident, ty));
     let names = params.iter().map(|(ident, _)| ident);
     let assume = contract
         .requires
@@ -200,16 +222,46 @@ fn fuzz_test(contract: &Contract, name: &Ident, params: &[(Ident, Type)]) -> Tok
 
             ::proptest::proptest! {
                 #![proptest_config(::proptest::prelude::ProptestConfig {
-                    cases: 100,
+                    cases: ::aif::fuzz_cases(),
                     failure_persistence: None,
+                    // The same code must give the same verdict.
+                    rng_seed: ::proptest::test_runner::RngSeed::Fixed(0),
                     ..::proptest::prelude::ProptestConfig::default()
                 })]
                 #[test]
                 fn contract(#(#inputs),*) {
+                    #(#borrows)*
                     #assume
                     let _ = #name(#(#names),*);
                 }
             }
         }
     }
+}
+
+/// What to generate for a parameter: references are generated as owned values.
+fn owned_type(ty: &Type) -> Tokens {
+    let Type::Reference(reference) = ty else {
+        return quote!(#ty);
+    };
+    match reference.elem.as_ref() {
+        Type::Slice(slice) => {
+            let element = &slice.elem;
+            quote!(::std::vec::Vec<#element>)
+        }
+        Type::Path(path) if path.path.is_ident("str") => quote!(::std::string::String),
+        other => quote!(#other),
+    }
+}
+
+/// Turns the generated owned value back into the reference the function takes.
+fn borrow(ident: &Ident, ty: &Type) -> Option<Tokens> {
+    let Type::Reference(reference) = ty else {
+        return None;
+    };
+    Some(match reference.elem.as_ref() {
+        Type::Slice(_) => quote!(let #ident = #ident.as_slice();),
+        Type::Path(path) if path.path.is_ident("str") => quote!(let #ident = #ident.as_str();),
+        _ => quote!(let #ident = &#ident;),
+    })
 }

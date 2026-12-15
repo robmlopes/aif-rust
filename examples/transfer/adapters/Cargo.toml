@@ -7,3 +7,4 @@ license.workspace = true
 [dependencies]
 transfer-ports = { path = "../ports" }
 transfer-domain = { path = "../domain" }
+rusqlite.workspace = true

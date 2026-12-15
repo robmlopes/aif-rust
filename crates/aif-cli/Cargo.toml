@@ -7,3 +7,8 @@ license.workspace = true
 [[bin]]
 name = "aif"
 path = "src/main.rs"
+
+[dependencies]
+aif-core = { path = "../aif-core" }
+serde.workspace = true
+serde_json.workspace = true

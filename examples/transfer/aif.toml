@@ -1,0 +1,7 @@
+[aif]
+source_dirs = ["domain", "ports", "adapters"]
+pure_dirs = ["domain"]
+port_dirs = ["ports"]
+
+[aif.capabilities]
+DbWrite = ["db.write"]

@@ -1,6 +1,8 @@
 [workspace]
 resolver = "2"
-members = ["crates/*", "examples/transfer/*"]
+members = ["crates/*"]
+# A project of its own, checked by `aif check --root examples/transfer`.
+exclude = ["examples/transfer"]
 
 [workspace.package]
 version = "0.1.0"
@@ -13,5 +15,7 @@ aif-macros = { path = "crates/aif-macros" }
 proc-macro2 = "1"
 quote = "1"
 syn = { version = "2", features = ["full", "extra-traits"] }
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+toml = "0.9"
 proptest = "1"

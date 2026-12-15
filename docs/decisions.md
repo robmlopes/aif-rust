@@ -78,6 +78,19 @@ pub fn transfer(source: Account, target: Account, amount: Decimal) -> TransferRe
 
 Além disso, as crates geradas usam `#![forbid(unsafe_code)]`.
 
+## 5. Configuração
+
+- O `aif.toml` mantém a tabela `[aif]`. No lugar de `forbidden_imports` e `forbidden_calls` entram `forbidden_types`, `forbidden_methods` e `forbidden_macros`, que correspondem às listas do clippy.
+- Chave desconhecida ou valor inválido é erro `CFG001` (`stage: "config"`), com a linha quando disponível.
+- Opções de fuzzing, intents, histórico e paralelismo entram junto com as fases que as usam.
+
+## 6. `aif check`
+
+- Ordem: `format` (`cargo fmt`), `types` (`cargo check`), `lint` (regras AIF), `style` (clippy com `-D warnings`) e `tests` (`cargo test`). Cada estágio só roda se o anterior passar.
+- O clippy vem depois dos tipos para que um erro de compilação apareça como `types`.
+- O `cargo test` estável não tem saída em JSON: o `aif` lê o texto. Falhas de contrato trazem `kind`, `function` e `counterexample`; os códigos CON entram na Fase 4.
+- `examples/transfer` é um workspace próprio, como um projeto de usuário.
+
 ## Validação (protótipo)
 
 Testes, `clippy -D warnings` e `fmt --check` passam. Numa cópia temporária:
@@ -92,3 +105,41 @@ O que o protótipo mostrou:
 - A macro ainda não aceita métodos nem padrões como parâmetro. O fuzzing não gera parâmetros por referência, e retorno `impl Trait` não compila.
 - O crate que usa contratos precisa de `proptest` em `dev-dependencies`.
 - O alvo de compilação fica em `~/.cache/aif-rust-target` (`CARGO_TARGET_DIR`), fora de `/mnt/d`.
+
+## 7. Regras AIF (estágio `lint`)
+
+Primeiro a análise com `syn` (AIF001, 002, 005, 007, 008, 009, 011, 014, 016). Se ela passar, o clippy roda só nas crates puras, com um `clippy.toml` gerado em `.aif/cache/clippy` a partir do `aif.toml` (AIF001, AIF004, AIF010 e `unsafe_code`). O projeto não precisa de `clippy.toml` nem de `#![deny]` próprios.
+
+- `forbidden_modules` (novo) barra módulos inteiros, como `std::fs`; as listas `forbidden_types`, `forbidden_methods` e `forbidden_macros` pegam itens avulsos.
+- `composition_roots` lista caminhos de arquivos, como `cli/src/main.rs`.
+- Itens `#[cfg(test)]` e `#[test]` não contam.
+
+Limites conhecidos:
+
+- A análise com `syn` segue `use` e apelidos do próprio arquivo, mas não vê imports com `*`, reexportações nem o conteúdo de macros.
+- Um `#[allow(...)]` no código desliga as regras que vêm do clippy.
+- AIF002 cobre funções públicas livres, não métodos (a macro ainda não aceita métodos).
+
+## 8. Fuzzing (estágio `fuzz`)
+
+- Roda depois do clippy e antes dos testes; o estágio `tests` pula os testes gerados. `aif fuzz` confere os tipos e roda só o fuzzing.
+- CON001: a pós-condição da própria função falhou. CON002: a função entrou em pânico. CON003: não há gerador para um parâmetro (erro de compilação convertido). CON004: `requires` rejeitou quase tudo. CON005: o executor falhou.
+- A semente é fixa (o mesmo código dá o mesmo resultado) e o número de casos vem de `fuzz_examples`.
+- Parâmetros por referência (`&T`, `&str`, `&[T]`) são gerados como valores próprios.
+- O cache é **por crate**, não por módulo, em `.aif/cache/fuzz.json`. A chave cobre a crate, as crates do projeto de que ela depende, os manifestos, o `Cargo.lock`, `fuzz_examples` e a versão do `aif`. Falha nunca é guardada. `aif fuzz --report` ignora o cache.
+
+Limites conhecidos:
+
+- Os limites de `requires` não estreitam a geração (o AIF em Python faz isso): intervalos estreitos terminam em CON004 e pedem `strategy(...)`.
+- A amostragem pode não achar um caso raro; um estouro em `u8::MAX` passou com 100 casos.
+- Mudanças na macro sem mudar a versão do `aif` não invalidam o cache.
+- Contratos em métodos continuam sem suporte.
+
+## 9. Fluxo do agente
+
+- `aif check` ganhou dois estágios no começo: `agents` (AGT001) e `intents` (INT001-INT003). O índice é regravado no estágio `lint`.
+- `.aif/index.json`: módulo -> símbolo (funções com assinatura e contrato, tipos com membros e métodos, traits).
+- `aif hooks` instala `pre-commit` (`aif check`) e `commit-msg` (INT004-INT006) e não sobrescreve hooks que não sejam dele. Os hooks usam `aif` do `PATH` ou `AIF_BIN`.
+- INT006 também dispensa `.cursor/`, gerado por `aif agents` (diferença em relação ao Python).
+- `aif agents` cria um `.aif/protocol.md` padrão quando não existe.
+- `aif patch` troca uma função, um tipo ou `Tipo.método` e confere se compila e se passa nas regras AIF; se não, desfaz. Não roda testes nem `fmt`, e não alcança itens dentro de módulos inline.
