@@ -1,0 +1,17 @@
+[workspace]
+resolver = "2"
+members = ["crates/*", "examples/transfer/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Unlicense"
+
+[workspace.dependencies]
+aif = { path = "crates/aif" }
+aif-macros = { path = "crates/aif-macros" }
+proc-macro2 = "1"
+quote = "1"
+syn = { version = "2", features = ["full", "extra-traits"] }
+serde_json = "1"
+proptest = "1"

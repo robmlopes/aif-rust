@@ -1,0 +1,12 @@
+[package]
+name = "transfer-domain"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aif.workspace = true
+transfer-ports = { path = "../ports" }
+
+[dev-dependencies]
+proptest.workspace = true

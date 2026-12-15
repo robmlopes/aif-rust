@@ -1,0 +1,9 @@
+[package]
+name = "aif-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "aif"
+path = "src/main.rs"

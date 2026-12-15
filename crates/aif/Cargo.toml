@@ -1,0 +1,12 @@
+[package]
+name = "aif"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aif-macros.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
