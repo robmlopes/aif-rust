@@ -151,4 +151,4 @@ Limites conhecidos:
 - Não há estágios em paralelo como no Python: o cargo trava o diretório de compilação.
 - A detecção de um `--background` que morreu depende de `/proc` (Linux).
 - README, `docs/` e CHANGELOG em inglês, como no AIF em Python; este registro e o `TASKS.md` em português.
-- O CI (`.github/workflows/ci.yml`) ainda não rodou: o repositório não tem remoto. Os mesmos passos passam localmente.
+- O CI (`.github/workflows/ci.yml`) roda a cada push e pull request no GitHub (`robmlopes/aif-rust`); a primeira execução passou.
